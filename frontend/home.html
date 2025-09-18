@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinancerCurity - Home</title>
+    <link rel="stylesheet" href="home.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <!-- Menú lateral -->
+    <div class="sidebar">
+        <div class="logo">
+            <img src="../img/logofinancercurity.png" alt="Logo">
+            <h2>FinancerCurity</h2>
+        </div>
+
+        <nav>
+            <a href="#" onclick="showSection('mis-datos')">Mis Datos</a>
+            <a href="#" onclick="showSection('dashboard')">Dashboard</a>
+            <a href="#" onclick="showSection('transacciones')">Transacciones</a>
+            <a href="#" onclick="showSection('alertas')">Alertas</a>
+            <a href="#" onclick="showSection('reportes')">Reportes</a>
+        </nav>
+
+        <div class="logout">
+            <img src="../img/textlogo 1.png" alt="Logo Texto" class="logout-logo">
+            <button onclick="logout()">Salir</button>
+        </div>
+    </div>
+
+    <!-- Contenido principal -->
+    <div class="content">
+        <!-- Mis Datos -->
+        <div id="mis-datos" class="section">
+            <h1>Mis Datos</h1>
+            <form id="userForm">
+                <label for="name">Nombre:</label>
+                <input type="text" id="name" name="name" readonly> <!-- 🔒 No editable -->
+
+                <label for="email">Correo:</label>
+                <input type="email" id="email" name="email" readonly> <!-- 🔒 No editable -->
+
+                <label for="company">Empresa:</label>
+                <input type="text" id="company" name="company">
+
+                <label for="position">Cargo:</label>
+                <input type="text" id="position" name="position">
+
+                <button type="submit">Guardar cambios</button>
+            </form>
+            <div id="userMessage"></div>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboard" class="section" style="display:none;">
+            <h1>Dashboard</h1>
+
+            <!-- Resumen en cards -->
+            <div class="summary">
+                <div class="card dashboard-card">
+                    <h3>Presupuesto</h3>
+                    <p class="dashboard-value" id="budget">$0</p>
+                </div>
+                <div class="card dashboard-card">
+                    <h3>Gastos Fijos</h3>
+                    <p class="dashboard-value" id="fixed-expenses">$0</p>
+                </div>
+                <div class="card dashboard-card">
+                    <h3>Disponible</h3>
+                    <p class="dashboard-value" id="available">$0</p>
+                </div>
+            </div>
+
+            <!-- Gráficas -->
+            <div class="charts">
+                <div class="dashboard-chart">
+                    <h3>Distribución de gastos</h3>
+                    <canvas id="pieChart"></canvas>
+                </div>
+                <div class="dashboard-chart">
+                    <h3>Gastos mensuales</h3>
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Formulario de actualización -->
+            <div class="dashboard-form">
+                <h2>Actualizar Datos</h2>
+                <form id="dashboardForm">
+                    <div class="form-inline">
+                        <label for="budgetInput">Presupuesto Mensual:</label>
+                        <input type="number" id="budgetInput" required>
+
+                        <label for="fixedInput">Gastos Fijos:</label>
+                        <input type="number" id="fixedInput" required>
+
+                        <button type="submit">Guardar</button>
+                    </div>
+                </form>
+                <div id="dashboardMessage"></div>
+            </div>
+        </div>
+
+
+        <!-- Transacciones -->
+        <div id="transacciones" class="section" style="display:none;">
+            <h1>Transacciones</h1>
+            <p>Aquí podrás registrar y ver tus transacciones.</p>
+        </div>
+
+        <!-- Alertas -->
+        <div id="alertas" class="section" style="display:none;">
+            <h1>Alertas</h1>
+            <p>Aquí se mostrarán alertas financieras importantes.</p>
+        </div>
+
+        <!-- Reportes -->
+        <div id="reportes" class="section" style="display:none;">
+            <h1>Reportes</h1>
+            <p>Aquí se podrán generar reportes financieros.</p>
+        </div>
+    </div>
+
+    <script>
+        // ----- Protección -----
+        if (!localStorage.getItem("userToken")) {
+            alert("Debes iniciar sesión primero");
+            window.location.replace("index.html"); // evita volver con Atrás
+        }
+
+        function logout() {
+            localStorage.clear();
+            alert("Sesión cerrada");
+            window.location.replace("index.html");
+        }
+
+        // ----- Secciones -----
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(sec => sec.style.display = 'none');
+            document.getElementById(sectionId).style.display = 'block';
+
+            if (sectionId === "dashboard") {
+                loadDashboard();
+            }
+        }
+
+        // ----- Variables -----
+        const userId = localStorage.getItem("userId") || 1;
+        const form = document.getElementById("userForm");
+        const messageDiv = document.getElementById("userMessage");
+
+        // ----- Cargar datos usuario -----
+        async function loadUserData() {
+            try {
+                const res = await fetch(`http://localhost:4000/api/user/${userId}`);
+                if (!res.ok) throw new Error("Error al obtener usuario");
+
+                const user = await res.json();
+
+                document.getElementById("name").value = user.name || "";
+                document.getElementById("email").value = user.email || "";
+                document.getElementById("company").value = user.company || "";
+                document.getElementById("position").value = user.position || "";
+            } catch (error) {
+                console.error("❌ Error al cargar usuario:", error);
+                messageDiv.textContent = "No se pudieron cargar tus datos";
+                messageDiv.style.color = "red";
+            }
+        }
+
+        // ----- Guardar cambios usuario -----
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const data = {
+                company: document.getElementById("company").value,
+                position: document.getElementById("position").value
+            };
+
+            try {
+                const res = await fetch(`http://localhost:4000/api/user/${userId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                if (!res.ok) throw new Error("Error al actualizar");
+
+                const result = await res.json();
+                messageDiv.textContent = result.message;
+                messageDiv.style.color = "green";
+            } catch (error) {
+                console.error("❌ Error update:", error);
+                messageDiv.textContent = "Error al actualizar datos";
+                messageDiv.style.color = "red";
+            }
+        });
+
+        // ----- Dashboard -----
+        async function loadDashboard() {
+            try {
+                const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`);
+                const data = await res.json();
+
+                const budget = data.budget || 0;
+                const fixed = data.fixed_expenses || 0;
+                const gastos = data.transactions
+                    ? data.transactions.filter(t => t.type === "gasto").reduce((a, b) => a + b.amount, 0)
+                    : 0;
+
+                const available = budget - fixed - gastos;
+
+                // Resumen
+                document.getElementById("budget").textContent = `$${budget}`;
+                document.getElementById("fixed-expenses").textContent = `$${fixed}`;
+                document.getElementById("available").textContent = `$${available}`;
+
+                // Inputs
+                document.getElementById("budgetInput").value = budget;
+                document.getElementById("fixedInput").value = fixed;
+
+                // Graficas
+                new Chart(document.getElementById("pieChart"), {
+                    type: "pie",
+                    data: {
+                        labels: ["Gastos", "Gastos Fijos", "Disponible"],
+                        datasets: [{
+                            data: [gastos, fixed, available],
+                            backgroundColor: ["#E74C3C", "#F39C12", "#2ECC71"]
+                        }]
+                    }
+                });
+
+                new Chart(document.getElementById("barChart"), {
+                    type: "bar",
+                    data: {
+                        labels: data.months || [], // Backend debería mandar meses
+                        datasets: [{
+                            label: "Gastos",
+                            data: data.monthlyExpenses || [],
+                            backgroundColor: "#3498DB"
+                        }]
+                    }
+                });
+            } catch (error) {
+                console.error("❌ Error al cargar dashboard:", error);
+            }
+        }
+
+        const dashboardForm = document.getElementById("dashboardForm");
+        dashboardForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const data = {
+                budget: document.getElementById("budgetInput").value,
+                fixed_expenses: document.getElementById("fixedInput").value
+            };
+
+            try {
+                const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await res.json();
+                document.getElementById("dashboardMessage").textContent = result.message;
+                loadDashboard();
+            } catch (error) {
+                document.getElementById("dashboardMessage").textContent = "Error al actualizar datos";
+            }
+        });
+
+        // Inicial
+        loadUserData();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,128 @@
+/* Importar tipografías desde Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Montserrat:wght@600;700&display=swap');
+
+/* Tipografía y estilo general */
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #f2f5f7;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* BANNER SUPERIOR */
+.banner {
+  background-color: #2F80E4;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+}
+
+.banner img {
+  height: 40px;
+}
+
+/* CONTENEDOR CENTRAL */
+.container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+/* Caja de login / register / forgot-password */
+.login-box {
+  background-color: #fff;
+  padding: 50px 40px;       /* más espacio interno */
+  border-radius: 20px;       /* más redondeado */
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15); /* sombra más pronunciada */
+  width: 400px;              /* más ancho */
+  max-width: 90%;            /* adaptable a pantallas pequeñas */
+  text-align: center;
+}
+
+/* Logo de letras */
+.login-box .logo-text {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 30px;           /* ligeramente más grande */
+  font-weight: 700;
+  color: #1A477E;
+  margin-bottom: 30px;
+}
+
+/* Inputs */
+.login-box input {
+  width: 100%;
+  padding: 14px;             /* más cómodo */
+  margin: 12px 0;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  font-size: 15px;
+  font-family: 'Inter', sans-serif;
+}
+
+.login-box input:focus {
+  border-color: #1D934F;
+  outline: none;
+}
+
+/* Botón */
+.login-box button {
+  width: 100%;
+  padding: 14px;
+  background-color: #1D934F; /* verde */
+  border: none;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: background 0.3s ease;
+}
+
+.login-box button:hover {
+  background-color: #176a37; /* verde más oscuro al hover */
+}
+
+/* Enlaces */
+.login-box a {
+  display: inline-block;
+  margin: 10px 5px;
+  font-size: 14px;
+  color: #2F80E4; /* azul */
+  text-decoration: none;
+}
+
+.login-box a:hover {
+  text-decoration: underline;
+}
+
+/* Mensajes de alerta */
+.alert {
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 15px;
+  font-weight: bold;
+  font-family: 'Inter', sans-serif;
+  display: none;
+}
+
+.alert-success {
+  background-color: #1D934F;
+  color: #fff;
+}
+
+.alert-error {
+  background-color: #E74C3C;
+  color: #fff;
+}
+
+/* Texto de pie de formulario */
+.login-box .footer-text {
+  margin-top: 20px;
+  font-size: 14px;
+  color: #555;
+}

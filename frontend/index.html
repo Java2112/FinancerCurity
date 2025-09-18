@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - FinancerCurity</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter&family=Montserrat:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- BANNER SUPERIOR -->
+    <div class="banner">
+        <img src="../img/logofinancercurity.png" alt="Logo">
+    </div>
+
+    <!-- CONTENEDOR CENTRAL -->
+    <div class="container">
+        <div class="login-box">
+            <div class="logo-text">FinancerCurity</div>
+
+            <form id="loginForm">
+                <input type="email" name="email" placeholder="Ingrese su correo" required>
+                <input type="password" name="password" placeholder="Ingrese su contraseña" required>
+                <button type="submit">Iniciar Sesión</button>
+            </form>
+
+            <p class="links">
+                <a href="forgotPassword.html">¿Olvidó su contraseña?</a> |
+                <a href="register.html">¿No tienes cuenta?</a>
+            </p>
+
+            <div id="loginMessage" class="alert" style="display:none;"></div>
+            <div class="footer-text">Control y Seguridad para sus Finanzas.</div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById("loginForm");
+        const messageDiv = document.getElementById("loginMessage");
+        const inputs = document.querySelectorAll("input");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const data = {
+                email: form.email.value,
+                password: form.password.value
+            };
+
+            try {
+                const res = await fetch("http://localhost:4000/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                const responseData = await res.json();
+                messageDiv.style.display = "block";
+
+                if (res.ok) {
+                    // Guardar token/usuario en localStorage
+                    localStorage.setItem("userToken", responseData.token);
+                    localStorage.setItem("userEmail", responseData.user.email);
+                    localStorage.setItem("userId", responseData.user.id); // ✅ Guardar el ID
+
+                    messageDiv.className = "alert alert-success";
+                    messageDiv.textContent = "Inicio de sesión exitoso, redirigiendo...";
+
+                    // Redirigir al home
+                    setTimeout(() => {
+                        window.location.href = "home.html";
+                    }, 1000);
+                } else {
+                    messageDiv.className = "alert alert-error";
+                    messageDiv.textContent = responseData.message || "Credenciales incorrectas";
+                }
+            } catch (error) {
+                messageDiv.style.display = "block";
+                messageDiv.textContent = "Error de conexión al servidor";
+                messageDiv.className = "alert alert-error";
+            }
+        });
+
+        inputs.forEach(input => {
+            input.addEventListener("input", () => {
+                if (input.value.trim() === "") {
+                    input.style.borderColor = "#E74C3C"; // rojo
+                } else {
+                    input.style.borderColor = "#1D934F"; // verde
+                }
+            });
+        });
+
+        if (localStorage.getItem("userToken")) {
+            window.location.href = "home.html";
+        }
+    </script>
+
+</body>
+
+</html>

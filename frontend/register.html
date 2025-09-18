@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro - FinancerCurity</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- BANNER SUPERIOR -->
+    <div class="banner">
+        <img src="../img/logofinancercurity.png" alt="Logo">
+    </div>
+
+    <!-- CONTENEDOR CENTRAL -->
+    <div class="container">
+        <div class="login-box">
+            <div class="logo-text">FinancerCurity</div>
+
+            <form id="registerForm">
+                <input type="text" name="name" placeholder="Nombre completo" required>
+                <input type="email" name="email" placeholder="Correo electrónico" required>
+                <input type="password" name="password" placeholder="Contraseña" required>
+                <input type="password" name="confirmPassword" placeholder="Confirmar contraseña" required>
+                <button type="submit">Crear Cuenta</button>
+            </form>
+
+            <p class="links">¿Ya tienes cuenta? <a href="index.html">Inicia sesión aquí</a></p>
+
+            <div id="registerMessage" class="alert"></div>
+            <div class="footer-text">Control y Seguridad para sus Finanzas.</div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById("registerForm");
+        const messageDiv = document.getElementById("registerMessage");
+        const inputs = document.querySelectorAll("input");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const data = {
+                name: form.name.value,
+                email: form.email.value,
+                password: form.password.value,
+                confirmPassword: form.confirmPassword.value
+            };
+
+            if (data.password !== data.confirmPassword) {
+                messageDiv.style.display = "block";
+                messageDiv.textContent = "Las contraseñas no coinciden";
+                messageDiv.className = "alert alert-error";
+                return;
+            }
+
+            try {
+                const res = await fetch("http://localhost:4000/api/auth/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+
+                const text = await res.text();
+
+                messageDiv.style.display = "block";
+                messageDiv.textContent = text;
+
+                if (res.ok) {
+                    messageDiv.className = "alert alert-success";
+                    form.reset();
+                } else {
+                    messageDiv.className = "alert alert-error";
+                }
+            } catch (error) {
+                messageDiv.style.display = "block";
+                messageDiv.textContent = "Error de conexión al servidor";
+                messageDiv.className = "alert alert-error";
+            }
+        });
+
+        inputs.forEach(input => {
+            input.addEventListener("input", () => {
+                if (input.value.trim() === "") {
+                    input.style.borderColor = "#E74C3C"; // rojo
+                } else {
+                    input.style.borderColor = "#1D934F"; // verde
+                }
+            });
+        });
+        if (localStorage.getItem("userToken")) {
+            window.location.replace("home.html"); // ya está logueado, lo mando al home
+        }
+    </script>
+
+</body>
+
+</html>
