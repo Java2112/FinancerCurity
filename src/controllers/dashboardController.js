@@ -1,52 +1,79 @@
-const db = require("../config/db"); // conexión MySQL
+const db = require("../config/db");
 
-// Obtener dashboard por usuario
+// --- Obtener dashboard ---
 const getDashboard = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // 🔹 Busca datos en la tabla dashboard
+    // Buscar registro del dashboard
     const [rows] = await db.query(
       "SELECT budget, fixed_expenses FROM dashboard WHERE user_id = ?",
       [id]
     );
 
-    // Si no existe, crear un registro en blanco
+    // Si no existe, devolver vacíos
     if (rows.length === 0) {
-      await db.query(
-        "INSERT INTO dashboard (user_id, budget, fixed_expenses) VALUES (?, 0, 0)",
-        [id]
-      );
-      return res.json({ budget: 0, fixed_expenses: 0, transactions: [] });
+      return res.json({
+        budget: 0,
+        fixed_expenses: 0,
+        saldoDisponible: 0,
+        transactions: [],
+        months: ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"],
+        monthlyExpenses: Array(12).fill(0),
+        totals: { ingresos: 0, gastos: 0 }
+      });
     }
 
+    // Variables iniciales
+    let transactions = [];
+    let monthlyExpenses = Array(12).fill(0);
+    let ingresos = 0;
+    let gastos = 0;
+
+    const months = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+
+    // Traer transacciones
+    try {
+      const [txs] = await db.query(
+        "SELECT type, amount, MONTH(date) as month FROM transactions WHERE user_id = ?",
+        [id]
+      );
+      transactions = txs;
+
+      // Calcular ingresos, gastos y gastos mensuales
+      transactions.forEach((t) => {
+        const amt = Number(t.amount);
+        if (t.type === "gasto") {
+          gastos += amt;
+          monthlyExpenses[t.month - 1] += amt;
+        } else if (t.type === "ingreso") {
+          ingresos += amt;
+        }
+      });
+    } catch (e) {
+      console.warn("⚠️ No se pudo traer transactions:", e.message);
+    }
+
+    // Calcular saldo disponible
+    const budget = Number(rows[0].budget) || 0;
+    const fixed_expenses = Number(rows[0].fixed_expenses) || 0;
+    const saldoDisponible = budget + ingresos - (gastos + fixed_expenses);
+
+    // Respuesta
     res.json({
-      budget: rows[0].budget,
-      fixed_expenses: rows[0].fixed_expenses,
-      transactions: [] // 🔹 más adelante puedes traer transacciones
+      budget,
+      fixed_expenses,
+      saldoDisponible,
+      transactions,
+      months,
+      monthlyExpenses,
+      totals: { ingresos, gastos }
     });
   } catch (error) {
     console.error("❌ Error getDashboard:", error);
-    res.status(500).json({ message: "Error en el servidor" });
+    res.status(500).json({
+      message: "Error al obtener dashboard",
+      error: error.message,
+    });
   }
 };
-
-// Actualizar dashboard
-const updateDashboard = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { budget, fixed_expenses } = req.body;
-
-    await db.query(
-      "UPDATE dashboard SET budget = ?, fixed_expenses = ? WHERE user_id = ?",
-      [budget, fixed_expenses, id]
-    );
-
-    res.json({ message: "Datos del Dashboard actualizados correctamente" });
-  } catch (error) {
-    console.error("❌ Error updateDashboard:", error);
-    res.status(500).json({ message: "Error en el servidor" });
-  }
-};
-
-module.exports = { getDashboard, updateDashboard };

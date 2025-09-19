@@ -6,8 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FinancerCurity - Home</title>
     <link rel="stylesheet" href="home.css">
-    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Colores para distinguir ingresos/gastos en tabla */
+        .gasto {
+            color: #E74C3C;
+            font-weight: bold;
+        }
+
+        .ingreso {
+            color: #2ECC71;
+            font-weight: bold;
+        }
+    </style>
 </head>
 
 <body>
@@ -17,7 +28,6 @@
             <img src="../img/logofinancercurity.png" alt="Logo">
             <h2>FinancerCurity</h2>
         </div>
-
         <nav>
             <a href="#" onclick="showSection('mis-datos')">Mis Datos</a>
             <a href="#" onclick="showSection('dashboard')">Dashboard</a>
@@ -25,10 +35,9 @@
             <a href="#" onclick="showSection('alertas')">Alertas</a>
             <a href="#" onclick="showSection('reportes')">Reportes</a>
         </nav>
-
         <div class="logout">
-            <img src="../img/textlogo 1.png" alt="Logo Texto" class="logout-logo">
             <button onclick="logout()">Salir</button>
+            <img src="../img/textlogo 1.png" alt="Logo Texto" class="logout-logo">
         </div>
     </div>
 
@@ -39,10 +48,10 @@
             <h1>Mis Datos</h1>
             <form id="userForm">
                 <label for="name">Nombre:</label>
-                <input type="text" id="name" name="name" readonly> <!-- 🔒 No editable -->
+                <input type="text" id="name" name="name" readonly>
 
                 <label for="email">Correo:</label>
-                <input type="email" id="email" name="email" readonly> <!-- 🔒 No editable -->
+                <input type="email" id="email" name="email" readonly>
 
                 <label for="company">Empresa:</label>
                 <input type="text" id="company" name="company">
@@ -59,7 +68,6 @@
         <div id="dashboard" class="section" style="display:none;">
             <h1>Dashboard</h1>
 
-            <!-- Resumen en cards -->
             <div class="summary">
                 <div class="card dashboard-card">
                     <h3>Presupuesto</h3>
@@ -75,10 +83,9 @@
                 </div>
             </div>
 
-            <!-- Gráficas -->
             <div class="charts">
                 <div class="dashboard-chart">
-                    <h3>Distribución de gastos</h3>
+                    <h3>Distribución financiera</h3>
                     <canvas id="pieChart"></canvas>
                 </div>
                 <div class="dashboard-chart">
@@ -87,7 +94,6 @@
                 </div>
             </div>
 
-            <!-- Formulario de actualización -->
             <div class="dashboard-form">
                 <h2>Actualizar Datos</h2>
                 <form id="dashboardForm">
@@ -105,11 +111,59 @@
             </div>
         </div>
 
-
         <!-- Transacciones -->
         <div id="transacciones" class="section" style="display:none;">
-            <h1>Transacciones</h1>
-            <p>Aquí podrás registrar y ver tus transacciones.</p>
+            <h2>Transacciones</h2>
+
+            <!-- Formulario de transacciones -->
+            <form id="transactionForm" class="transaction-form">
+                <div class="form-inline">
+                    <div>
+                        <label for="type">Tipo:</label>
+                        <select id="type" name="type" required>
+                            <option value="gasto">Gasto</option>
+                            <option value="ingreso">Ingreso</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="amount">Monto:</label>
+                        <input type="number" id="amount" name="amount" required />
+                    </div>
+                </div>
+
+                <div class="form-inline">
+                    <div>
+                        <label for="description">Descripción:</label>
+                        <input type="text" id="description" name="description" required />
+                    </div>
+
+                    <div>
+                        <label for="date">Fecha:</label>
+                        <input type="date" id="date" name="date" required />
+                    </div>
+                </div>
+
+                <button type="submit">Agregar</button>
+                <p id="transactionMessage"></p>
+            </form>
+
+            <!-- Tabla de transacciones -->
+            <h2>Listado de Transacciones</h2>
+            <table class="transactions-table">
+                <thead>
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Monto</th>
+                        <th>Descripción</th>
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="transactionsList">
+                    <!-- Filas dinámicas -->
+                </tbody>
+            </table>
         </div>
 
         <!-- Alertas -->
@@ -126,158 +180,255 @@
     </div>
 
     <script>
-        // ----- Protección -----
-        if (!localStorage.getItem("userToken")) {
-            alert("Debes iniciar sesión primero");
-            window.location.replace("index.html"); // evita volver con Atrás
-        }
-
-        function logout() {
-            localStorage.clear();
-            alert("Sesión cerrada");
-            window.location.replace("index.html");
-        }
-
-        // ----- Secciones -----
-        function showSection(sectionId) {
-            document.querySelectorAll('.section').forEach(sec => sec.style.display = 'none');
-            document.getElementById(sectionId).style.display = 'block';
-
-            if (sectionId === "dashboard") {
-                loadDashboard();
+        document.addEventListener("DOMContentLoaded", () => {
+            // ==============================
+            // Protección de sesión
+            // ==============================
+            const userId = localStorage.getItem("userId");
+            if (!userId) {
+                alert("Debes iniciar sesión primero");
+                window.location.replace("index.html");
             }
-        }
 
-        // ----- Variables -----
-        const userId = localStorage.getItem("userId") || 1;
-        const form = document.getElementById("userForm");
-        const messageDiv = document.getElementById("userMessage");
-
-        // ----- Cargar datos usuario -----
-        async function loadUserData() {
-            try {
-                const res = await fetch(`http://localhost:4000/api/user/${userId}`);
-                if (!res.ok) throw new Error("Error al obtener usuario");
-
-                const user = await res.json();
-
-                document.getElementById("name").value = user.name || "";
-                document.getElementById("email").value = user.email || "";
-                document.getElementById("company").value = user.company || "";
-                document.getElementById("position").value = user.position || "";
-            } catch (error) {
-                console.error("❌ Error al cargar usuario:", error);
-                messageDiv.textContent = "No se pudieron cargar tus datos";
-                messageDiv.style.color = "red";
+            window.logout = function () {
+                localStorage.clear();
+                alert("Sesión cerrada");
+                window.location.replace("index.html");
             }
-        }
 
-        // ----- Guardar cambios usuario -----
-        form.addEventListener("submit", async (e) => {
-            e.preventDefault();
-
-            const data = {
-                company: document.getElementById("company").value,
-                position: document.getElementById("position").value
-            };
-
-            try {
-                const res = await fetch(`http://localhost:4000/api/user/${userId}`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(data)
-                });
-
-                if (!res.ok) throw new Error("Error al actualizar");
-
-                const result = await res.json();
-                messageDiv.textContent = result.message;
-                messageDiv.style.color = "green";
-            } catch (error) {
-                console.error("❌ Error update:", error);
-                messageDiv.textContent = "Error al actualizar datos";
-                messageDiv.style.color = "red";
+            window.showSection = function (sectionId) {
+                document.querySelectorAll(".section").forEach(sec => sec.style.display = "none");
+                document.getElementById(sectionId).style.display = "block";
+                if (sectionId === "dashboard") loadDashboard();
+                if (sectionId === "transacciones") loadTransactions();
             }
+
+            // ==============================
+            // Mis Datos
+            // ==============================
+            const userForm = document.getElementById("userForm");
+            const userMessage = document.getElementById("userMessage");
+
+            async function loadUserData() {
+                try {
+                    const res = await fetch(`http://localhost:4000/api/user/${userId}`);
+                    if (!res.ok) throw new Error(`Error al obtener usuario: ${res.status}`);
+                    const user = await res.json();
+                    document.getElementById("name").value = user.name || "";
+                    document.getElementById("email").value = user.email || "";
+                    document.getElementById("company").value = user.company || "";
+                    document.getElementById("position").value = user.position || "";
+                } catch (err) {
+                    console.error("❌ Error al cargar usuario:", err);
+                    userMessage.textContent = "No se pudieron cargar tus datos";
+                    userMessage.style.color = "red";
+                }
+            }
+
+            userForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const data = {
+                    company: document.getElementById("company").value,
+                    position: document.getElementById("position").value
+                };
+                try {
+                    const res = await fetch(`http://localhost:4000/api/user/${userId}`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(data)
+                    });
+                    const result = await res.json();
+                    if (!res.ok) throw new Error(result.message || "Error desconocido");
+                    userMessage.textContent = result.message;
+                    userMessage.style.color = "green";
+                } catch (err) {
+                    console.error("❌ Error update:", err);
+                    userMessage.textContent = "Error al actualizar datos";
+                    userMessage.style.color = "red";
+                }
+            });
+
+            // ==============================
+            // Dashboard
+            // ==============================
+            let pieChartInstance = null;
+            let barChartInstance = null;
+            const dashboardMessage = document.getElementById("dashboardMessage");
+            const dashboardForm = document.getElementById("dashboardForm");
+
+            async function loadDashboard() {
+                try {
+                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`);
+                    if (!res.ok) throw new Error(`Error al obtener dashboard: ${res.status}`);
+                    const data = await res.json();
+
+                    const budget = Number(data.budget) || 0;
+                    const fixed = Number(data.fixed_expenses) || 0;
+                    const gastos = data.transactions
+                        ? data.transactions.filter(t => t.type === "gasto").reduce((a, t) => a + Number(t.amount), 0)
+                        : 0;
+                    const ingresos = data.transactions
+                        ? data.transactions.filter(t => t.type === "ingreso").reduce((a, t) => a + Number(t.amount), 0)
+                        : 0;
+
+                    const available = budget - fixed - gastos + ingresos;
+
+                    document.getElementById("budget").textContent = `$${budget}`;
+                    document.getElementById("fixed-expenses").textContent = `$${fixed}`;
+                    document.getElementById("available").textContent = `$${available}`;
+
+                    document.getElementById("budgetInput").value = budget;
+                    document.getElementById("fixedInput").value = fixed;
+
+                    if (pieChartInstance) pieChartInstance.destroy();
+                    if (barChartInstance) barChartInstance.destroy();
+
+                    pieChartInstance = new Chart(document.getElementById("pieChart"), {
+                        type: "pie",
+                        data: {
+                            labels: ["Ingresos", "Gastos", "Gastos Fijos", "Disponible"],
+                            datasets: [{
+                                data: [ingresos, gastos, fixed, available],
+                                backgroundColor: ["#2ECC71", "#E74C3C", "#F39C12", "#3498DB"]
+                            }]
+                        }
+                    });
+
+                    barChartInstance = new Chart(document.getElementById("barChart"), {
+                        type: "bar",
+                        data: {
+                            labels: data.months || [],
+                            datasets: [{
+                                label: "Gastos Mensuales",
+                                data: data.monthlyExpenses || [],
+                                backgroundColor: "#3498DB"
+                            }]
+                        },
+                        options: { scales: { y: { beginAtZero: true } } }
+                    });
+
+                } catch (err) {
+                    console.error("❌ Error al cargar dashboard:", err);
+                    dashboardMessage.textContent = "Error al cargar dashboard";
+                    dashboardMessage.style.color = "red";
+                }
+            }
+
+            dashboardForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+
+                const data = {
+                    budget: Number(document.getElementById("budgetInput").value),
+                    fixed_expenses: Number(document.getElementById("fixedInput").value)
+                };
+
+                try {
+                    console.log("➡️ PUT dashboard con:", data);
+                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(data)
+                    });
+                    const result = await res.json();
+                    if (!res.ok) throw new Error(result.message || "Error desconocido");
+
+                    dashboardMessage.textContent = result.message;
+                    dashboardMessage.style.color = "green";
+
+                    await loadDashboard();
+                } catch (err) {
+                    console.error("❌ Error al actualizar dashboard:", err);
+                    dashboardMessage.textContent = "Error al actualizar datos";
+                    dashboardMessage.style.color = "red";
+                }
+            });
+
+            // ==============================
+            // Transacciones
+            // ==============================
+            const transactionForm = document.getElementById("transactionForm");
+            const transactionMessage = document.getElementById("transactionMessage");
+            const transactionsList = document.getElementById("transactionsList");
+
+            async function loadTransactions() {
+                try {
+                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}/transactions`);
+                    if (!res.ok) throw new Error("Error al obtener transacciones");
+                    const transactions = await res.json();
+
+                    transactionsList.innerHTML = "";
+                    transactions.forEach(t => {
+                        const row = document.createElement("tr");
+                        row.innerHTML = `
+                            <td class="${t.type}">${t.type}</td>
+                            <td>$${t.amount}</td>
+                            <td>${t.description || ""}</td>
+                            <td>${t.date}</td>
+                            <td><button onclick="deleteTransaction(${t.id})">Eliminar</button></td>
+                        `;
+                        transactionsList.appendChild(row);
+                    });
+                } catch (err) {
+                    console.error("❌ Error loadTransactions:", err);
+                    transactionMessage.textContent = "No se pudieron cargar las transacciones";
+                    transactionMessage.style.color = "red";
+                }
+            }
+
+            transactionForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const data = {
+                    type: document.getElementById("type").value,
+                    amount: document.getElementById("amount").value,
+                    description: document.getElementById("description").value,
+                    date: document.getElementById("date").value
+                };
+                try {
+                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}/transactions`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(data)
+                    });
+                    const result = await res.json();
+                    if (!res.ok) throw new Error(result.message || "Error desconocido");
+                    transactionMessage.textContent = result.message;
+                    transactionMessage.style.color = "green";
+                    transactionForm.reset();
+                    loadTransactions();
+                    loadDashboard(); // refresca también dashboard
+                } catch (err) {
+                    console.error("❌ Error addTransaction:", err);
+                    transactionMessage.textContent = "Error al agregar transacción";
+                    transactionMessage.style.color = "red";
+                }
+            });
+
+            window.deleteTransaction = async function (transactionId) {
+                if (!confirm("¿Seguro que quieres eliminar esta transacción?")) return;
+                try {
+                    const res = await fetch(`http://localhost:4000/api/dashboard/transaction/${transactionId}`, {
+                        method: "DELETE"
+                    });
+                    const result = await res.json();
+                    if (!res.ok) throw new Error(result.message || "Error desconocido");
+                    transactionMessage.textContent = result.message;
+                    transactionMessage.style.color = "green";
+                    loadTransactions();
+                    loadDashboard();
+                } catch (err) {
+                    console.error("❌ Error deleteTransaction:", err);
+                    transactionMessage.textContent = "Error al eliminar transacción";
+                    transactionMessage.style.color = "red";
+                }
+            }
+
+            // ==============================
+            // Inicial
+            // ==============================
+            loadUserData();
         });
-
-        // ----- Dashboard -----
-        async function loadDashboard() {
-            try {
-                const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`);
-                const data = await res.json();
-
-                const budget = data.budget || 0;
-                const fixed = data.fixed_expenses || 0;
-                const gastos = data.transactions
-                    ? data.transactions.filter(t => t.type === "gasto").reduce((a, b) => a + b.amount, 0)
-                    : 0;
-
-                const available = budget - fixed - gastos;
-
-                // Resumen
-                document.getElementById("budget").textContent = `$${budget}`;
-                document.getElementById("fixed-expenses").textContent = `$${fixed}`;
-                document.getElementById("available").textContent = `$${available}`;
-
-                // Inputs
-                document.getElementById("budgetInput").value = budget;
-                document.getElementById("fixedInput").value = fixed;
-
-                // Graficas
-                new Chart(document.getElementById("pieChart"), {
-                    type: "pie",
-                    data: {
-                        labels: ["Gastos", "Gastos Fijos", "Disponible"],
-                        datasets: [{
-                            data: [gastos, fixed, available],
-                            backgroundColor: ["#E74C3C", "#F39C12", "#2ECC71"]
-                        }]
-                    }
-                });
-
-                new Chart(document.getElementById("barChart"), {
-                    type: "bar",
-                    data: {
-                        labels: data.months || [], // Backend debería mandar meses
-                        datasets: [{
-                            label: "Gastos",
-                            data: data.monthlyExpenses || [],
-                            backgroundColor: "#3498DB"
-                        }]
-                    }
-                });
-            } catch (error) {
-                console.error("❌ Error al cargar dashboard:", error);
-            }
-        }
-
-        const dashboardForm = document.getElementById("dashboardForm");
-        dashboardForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-
-            const data = {
-                budget: document.getElementById("budgetInput").value,
-                fixed_expenses: document.getElementById("fixedInput").value
-            };
-
-            try {
-                const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(data)
-                });
-
-                const result = await res.json();
-                document.getElementById("dashboardMessage").textContent = result.message;
-                loadDashboard();
-            } catch (error) {
-                document.getElementById("dashboardMessage").textContent = "Error al actualizar datos";
-            }
-        });
-
-        // Inicial
-        loadUserData();
     </script>
+
 </body>
 
 </html>

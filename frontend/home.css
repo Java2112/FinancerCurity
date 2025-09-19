@@ -304,13 +304,145 @@ body {
   color: #27ae60; /* verde por defecto */
 }
 
-/* Responsivo */
+/* ========================= */
+/* Transacciones              */
+/* ========================= */
+.transactions-section {
+  margin-top: 40px;
+}
+
+.transactions-section h2 {
+  margin-bottom: 20px;
+  color: #1A477E;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Formulario transacciones */
+.transaction-form {
+  background: #fff;
+  padding: 25px 30px;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  margin-bottom: 30px;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.transaction-form .form-inline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.transaction-form label {
+  font-weight: 600;
+  color: #34495e;
+  margin-bottom: 5px;
+  display: block;
+}
+
+.transaction-form input,
+.transaction-form select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #dcdfe3;
+  border-radius: 10px;
+  font-size: 16px;
+  transition: border 0.2s, box-shadow 0.2s;
+}
+
+.transaction-form input:focus,
+.transaction-form select:focus {
+  border-color: #2F80E4;
+  box-shadow: 0 0 0 3px rgba(47, 128, 228, 0.15);
+  outline: none;
+}
+
+.transaction-form button {
+  background: #2F80E4;
+  color: #fff;
+  border: none;
+  padding: 15px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.3s, transform 0.2s;
+  width: 100%;
+}
+
+.transaction-form button:hover {
+  background: #1A477E;
+  transform: translateY(-2px);
+}
+
+/* Tabla transacciones */
+.transactions-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.transactions-table thead {
+  background: #2F80E4;
+  color: #fff;
+}
+
+.transactions-table th,
+.transactions-table td {
+  padding: 14px 18px;
+  text-align: left;
+  font-size: 15px;
+}
+
+.transactions-table tbody tr:nth-child(even) {
+  background: #f9fafc;
+}
+
+.transactions-table tbody tr:hover {
+  background: #f0f4ff;
+}
+
+.transactions-table .ingreso {
+  color: #27ae60;
+  font-weight: 700;
+}
+
+.transactions-table .gasto {
+  color: #e74c3c;
+  font-weight: 700;
+}
+
+#transactionMessage {
+  text-align: center;
+  font-weight: 600;
+  font-size: 15px;
+  margin-top: 12px;
+}
+
+/* ========================= */
+/* Responsivo                 */
+/* ========================= */
 @media (max-width: 600px) {
-  .dashboard-form .form-inline {
+  .dashboard-form .form-inline,
+  .transaction-form .form-inline {
     grid-template-columns: 1fr;
   }
-  
+
   .charts {
     grid-template-columns: 1fr;
+  }
+
+  .transactions-table th,
+  .transactions-table td {
+    font-size: 13px;
+    padding: 10px;
   }
 }
