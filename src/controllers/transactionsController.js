@@ -1,8 +1,4 @@
 const db = require("../config/db");
-const util = require("util");
-
-// Promisificar db.query para usar async/await
-const query = util.promisify(db.query).bind(db);
 
 // --- Obtener dashboard ---
 const getDashboard = async (req, res) => {
@@ -10,7 +6,7 @@ const getDashboard = async (req, res) => {
     const { id } = req.params;
 
     // Buscar registro del dashboard
-    const rows = await query(
+    const [rows] = await db.query(
       "SELECT budget, fixed_expenses FROM dashboard WHERE user_id = ?",
       [id]
     );
@@ -26,16 +22,17 @@ const getDashboard = async (req, res) => {
       });
     }
 
-    // Variables iniciales
     let transactions = [];
     let monthlyExpenses = Array(12).fill(0);
     const months = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
 
     try {
-      transactions = await query(
-        "SELECT id, type, amount, description, DATE(date) as date, MONTH(date) as month FROM transactions WHERE user_id = ? ORDER BY date DESC",
+      const [tx] = await db.query(
+        "SELECT id, type, amount, description, DATE_FORMAT(date, '%Y-%m-%d') as date, MONTH(date) as month FROM transactions WHERE user_id = ? ORDER BY date DESC",
         [id]
       );
+
+      transactions = tx;
 
       // Calcular gastos mensuales
       transactions.forEach(t => {
@@ -70,13 +67,13 @@ const updateDashboard = async (req, res) => {
     budget = Number(budget) || 0;
     fixed_expenses = Number(fixed_expenses) || 0;
 
-    const result = await query(
+    const [result] = await db.query(
       "UPDATE dashboard SET budget = ?, fixed_expenses = ? WHERE user_id = ?",
       [budget, fixed_expenses, id]
     );
 
     if (result.affectedRows === 0) {
-      await query(
+      await db.query(
         "INSERT INTO dashboard (user_id, budget, fixed_expenses) VALUES (?, ?, ?)",
         [id, budget, fixed_expenses]
       );
@@ -92,11 +89,11 @@ const updateDashboard = async (req, res) => {
 // --- Obtener transacciones ---
 const getTransactions = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { userId } = req.params;
 
-    const transactions = await query(
-      "SELECT id, type, amount, description, DATE(date) as date FROM transactions WHERE user_id = ? ORDER BY date DESC",
-      [id]
+    const [transactions] = await db.query(
+      "SELECT id, type, amount, description, DATE_FORMAT(date, '%Y-%m-%d') as date FROM transactions WHERE user_id = ? ORDER BY date DESC",
+      [userId]
     );
 
     res.json(transactions);
@@ -109,22 +106,40 @@ const getTransactions = async (req, res) => {
 // --- Agregar transacción ---
 const addTransaction = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { userId } = req.params;
     let { type, amount, description, date } = req.body;
 
     if (!["gasto", "ingreso"].includes(type)) {
       return res.status(400).json({ message: "Tipo inválido (debe ser 'gasto' o 'ingreso')" });
     }
 
-    amount = Number(amount) || 0;
-    if (!date) date = new Date();
+    amount = Number(amount);
+    if (isNaN(amount) || amount <= 0) {
+      return res.status(400).json({ message: "Monto inválido" });
+    }
 
-    const result = await query(
+    const d = date ? new Date(date) : new Date();
+    if (isNaN(d.getTime())) {
+      return res.status(400).json({ message: "Fecha inválida" });
+    }
+    const mysqlDate = d.toISOString().slice(0, 19).replace("T", " ");
+
+    const [result] = await db.query(
       "INSERT INTO transactions (user_id, type, amount, description, date) VALUES (?, ?, ?, ?, ?)",
-      [id, type, amount, description || "", date]
+      [userId, type, amount, description || "", mysqlDate]
     );
 
-    res.json({ message: "✅ Transacción agregada correctamente", transactionId: result.insertId });
+    res.json({
+      message: "✅ Transacción agregada correctamente",
+      transaction: {
+        id: result.insertId,
+        user_id: userId,
+        type,
+        amount,
+        description: description || "",
+        date: mysqlDate
+      }
+    });
   } catch (error) {
     console.error("❌ Error addTransaction:", error);
     res.status(500).json({ message: "Error al agregar transacción", error: error.message });
@@ -134,13 +149,14 @@ const addTransaction = async (req, res) => {
 // --- Eliminar transacción ---
 const deleteTransaction = async (req, res) => {
   try {
-    const { transactionId } = req.params;
+    const { id } = req.params; // 👈 aquí usamos "id", no transactionId
 
-    const result = await query("DELETE FROM transactions WHERE id = ?", [transactionId]);
-
-    if (result.affectedRows === 0) {
+    const [rows] = await db.query("SELECT id FROM transactions WHERE id = ?", [id]);
+    if (rows.length === 0) {
       return res.status(404).json({ message: "Transacción no encontrada" });
     }
+
+    await db.query("DELETE FROM transactions WHERE id = ?", [id]);
 
     res.json({ message: "✅ Transacción eliminada correctamente" });
   } catch (error) {

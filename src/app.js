@@ -49,6 +49,9 @@ app.use("/api/user", userRoutes);
 const dashboardRoutes = require("./routes/dashboard");
 app.use("/api/dashboard", dashboardRoutes);
 
+const transactionsRoutes = require("./routes/transactions");
+app.use("/api/transactions", transactionsRoutes);
+
 // ==============================
 // 🔹 Inicializar Servidor
 // ==============================

@@ -179,255 +179,251 @@
         </div>
     </div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // ==============================
-            // Protección de sesión
-            // ==============================
-            const userId = localStorage.getItem("userId");
-            if (!userId) {
-                alert("Debes iniciar sesión primero");
-                window.location.replace("index.html");
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const userId = localStorage.getItem("userId");
+        if (!userId) {
+            alert("Debes iniciar sesión primero");
+            window.location.replace("index.html");
+        }
+
+        window.logout = function () {
+            localStorage.clear();
+            alert("Sesión cerrada");
+            window.location.replace("index.html");
+        };
+
+        window.showSection = function (sectionId) {
+            document.querySelectorAll(".section").forEach(sec => sec.style.display = "none");
+            document.getElementById(sectionId).style.display = "block";
+            if (sectionId === "dashboard") loadDashboard();
+            if (sectionId === "transacciones") loadTransactions();
+        };
+
+        // ==============================
+        // Mis Datos
+        // ==============================
+        const userForm = document.getElementById("userForm");
+        const userMessage = document.getElementById("userMessage");
+
+        async function loadUserData() {
+            try {
+                const res = await fetch(`http://localhost:4000/api/user/${userId}`);
+                if (!res.ok) throw new Error(`Error al obtener usuario: ${res.status}`);
+                const user = await res.json();
+                document.getElementById("name").value = user.name || "";
+                document.getElementById("email").value = user.email || "";
+                document.getElementById("company").value = user.company || "";
+                document.getElementById("position").value = user.position || "";
+            } catch (err) {
+                console.error("❌ Error al cargar usuario:", err);
+                userMessage.textContent = "No se pudieron cargar tus datos";
+                userMessage.style.color = "red";
             }
+        }
 
-            window.logout = function () {
-                localStorage.clear();
-                alert("Sesión cerrada");
-                window.location.replace("index.html");
+        userForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const data = {
+                company: document.getElementById("company").value,
+                position: document.getElementById("position").value
+            };
+            try {
+                const res = await fetch(`http://localhost:4000/api/user/${userId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.message || "Error desconocido");
+                userMessage.textContent = result.message;
+                userMessage.style.color = "green";
+            } catch (err) {
+                console.error("❌ Error update:", err);
+                userMessage.textContent = "Error al actualizar datos";
+                userMessage.style.color = "red";
             }
-
-            window.showSection = function (sectionId) {
-                document.querySelectorAll(".section").forEach(sec => sec.style.display = "none");
-                document.getElementById(sectionId).style.display = "block";
-                if (sectionId === "dashboard") loadDashboard();
-                if (sectionId === "transacciones") loadTransactions();
-            }
-
-            // ==============================
-            // Mis Datos
-            // ==============================
-            const userForm = document.getElementById("userForm");
-            const userMessage = document.getElementById("userMessage");
-
-            async function loadUserData() {
-                try {
-                    const res = await fetch(`http://localhost:4000/api/user/${userId}`);
-                    if (!res.ok) throw new Error(`Error al obtener usuario: ${res.status}`);
-                    const user = await res.json();
-                    document.getElementById("name").value = user.name || "";
-                    document.getElementById("email").value = user.email || "";
-                    document.getElementById("company").value = user.company || "";
-                    document.getElementById("position").value = user.position || "";
-                } catch (err) {
-                    console.error("❌ Error al cargar usuario:", err);
-                    userMessage.textContent = "No se pudieron cargar tus datos";
-                    userMessage.style.color = "red";
-                }
-            }
-
-            userForm.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                const data = {
-                    company: document.getElementById("company").value,
-                    position: document.getElementById("position").value
-                };
-                try {
-                    const res = await fetch(`http://localhost:4000/api/user/${userId}`, {
-                        method: "PUT",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(data)
-                    });
-                    const result = await res.json();
-                    if (!res.ok) throw new Error(result.message || "Error desconocido");
-                    userMessage.textContent = result.message;
-                    userMessage.style.color = "green";
-                } catch (err) {
-                    console.error("❌ Error update:", err);
-                    userMessage.textContent = "Error al actualizar datos";
-                    userMessage.style.color = "red";
-                }
-            });
-
-            // ==============================
-            // Dashboard
-            // ==============================
-            let pieChartInstance = null;
-            let barChartInstance = null;
-            const dashboardMessage = document.getElementById("dashboardMessage");
-            const dashboardForm = document.getElementById("dashboardForm");
-
-            async function loadDashboard() {
-                try {
-                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`);
-                    if (!res.ok) throw new Error(`Error al obtener dashboard: ${res.status}`);
-                    const data = await res.json();
-
-                    const budget = Number(data.budget) || 0;
-                    const fixed = Number(data.fixed_expenses) || 0;
-                    const gastos = data.transactions
-                        ? data.transactions.filter(t => t.type === "gasto").reduce((a, t) => a + Number(t.amount), 0)
-                        : 0;
-                    const ingresos = data.transactions
-                        ? data.transactions.filter(t => t.type === "ingreso").reduce((a, t) => a + Number(t.amount), 0)
-                        : 0;
-
-                    const available = budget - fixed - gastos + ingresos;
-
-                    document.getElementById("budget").textContent = `$${budget}`;
-                    document.getElementById("fixed-expenses").textContent = `$${fixed}`;
-                    document.getElementById("available").textContent = `$${available}`;
-
-                    document.getElementById("budgetInput").value = budget;
-                    document.getElementById("fixedInput").value = fixed;
-
-                    if (pieChartInstance) pieChartInstance.destroy();
-                    if (barChartInstance) barChartInstance.destroy();
-
-                    pieChartInstance = new Chart(document.getElementById("pieChart"), {
-                        type: "pie",
-                        data: {
-                            labels: ["Ingresos", "Gastos", "Gastos Fijos", "Disponible"],
-                            datasets: [{
-                                data: [ingresos, gastos, fixed, available],
-                                backgroundColor: ["#2ECC71", "#E74C3C", "#F39C12", "#3498DB"]
-                            }]
-                        }
-                    });
-
-                    barChartInstance = new Chart(document.getElementById("barChart"), {
-                        type: "bar",
-                        data: {
-                            labels: data.months || [],
-                            datasets: [{
-                                label: "Gastos Mensuales",
-                                data: data.monthlyExpenses || [],
-                                backgroundColor: "#3498DB"
-                            }]
-                        },
-                        options: { scales: { y: { beginAtZero: true } } }
-                    });
-
-                } catch (err) {
-                    console.error("❌ Error al cargar dashboard:", err);
-                    dashboardMessage.textContent = "Error al cargar dashboard";
-                    dashboardMessage.style.color = "red";
-                }
-            }
-
-            dashboardForm.addEventListener("submit", async (e) => {
-                e.preventDefault();
-
-                const data = {
-                    budget: Number(document.getElementById("budgetInput").value),
-                    fixed_expenses: Number(document.getElementById("fixedInput").value)
-                };
-
-                try {
-                    console.log("➡️ PUT dashboard con:", data);
-                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`, {
-                        method: "PUT",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(data)
-                    });
-                    const result = await res.json();
-                    if (!res.ok) throw new Error(result.message || "Error desconocido");
-
-                    dashboardMessage.textContent = result.message;
-                    dashboardMessage.style.color = "green";
-
-                    await loadDashboard();
-                } catch (err) {
-                    console.error("❌ Error al actualizar dashboard:", err);
-                    dashboardMessage.textContent = "Error al actualizar datos";
-                    dashboardMessage.style.color = "red";
-                }
-            });
-
-            // ==============================
-            // Transacciones
-            // ==============================
-            const transactionForm = document.getElementById("transactionForm");
-            const transactionMessage = document.getElementById("transactionMessage");
-            const transactionsList = document.getElementById("transactionsList");
-
-            async function loadTransactions() {
-                try {
-                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}/transactions`);
-                    if (!res.ok) throw new Error("Error al obtener transacciones");
-                    const transactions = await res.json();
-
-                    transactionsList.innerHTML = "";
-                    transactions.forEach(t => {
-                        const row = document.createElement("tr");
-                        row.innerHTML = `
-                            <td class="${t.type}">${t.type}</td>
-                            <td>$${t.amount}</td>
-                            <td>${t.description || ""}</td>
-                            <td>${t.date}</td>
-                            <td><button onclick="deleteTransaction(${t.id})">Eliminar</button></td>
-                        `;
-                        transactionsList.appendChild(row);
-                    });
-                } catch (err) {
-                    console.error("❌ Error loadTransactions:", err);
-                    transactionMessage.textContent = "No se pudieron cargar las transacciones";
-                    transactionMessage.style.color = "red";
-                }
-            }
-
-            transactionForm.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                const data = {
-                    type: document.getElementById("type").value,
-                    amount: document.getElementById("amount").value,
-                    description: document.getElementById("description").value,
-                    date: document.getElementById("date").value
-                };
-                try {
-                    const res = await fetch(`http://localhost:4000/api/dashboard/${userId}/transactions`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(data)
-                    });
-                    const result = await res.json();
-                    if (!res.ok) throw new Error(result.message || "Error desconocido");
-                    transactionMessage.textContent = result.message;
-                    transactionMessage.style.color = "green";
-                    transactionForm.reset();
-                    loadTransactions();
-                    loadDashboard(); // refresca también dashboard
-                } catch (err) {
-                    console.error("❌ Error addTransaction:", err);
-                    transactionMessage.textContent = "Error al agregar transacción";
-                    transactionMessage.style.color = "red";
-                }
-            });
-
-            window.deleteTransaction = async function (transactionId) {
-                if (!confirm("¿Seguro que quieres eliminar esta transacción?")) return;
-                try {
-                    const res = await fetch(`http://localhost:4000/api/dashboard/transaction/${transactionId}`, {
-                        method: "DELETE"
-                    });
-                    const result = await res.json();
-                    if (!res.ok) throw new Error(result.message || "Error desconocido");
-                    transactionMessage.textContent = result.message;
-                    transactionMessage.style.color = "green";
-                    loadTransactions();
-                    loadDashboard();
-                } catch (err) {
-                    console.error("❌ Error deleteTransaction:", err);
-                    transactionMessage.textContent = "Error al eliminar transacción";
-                    transactionMessage.style.color = "red";
-                }
-            }
-
-            // ==============================
-            // Inicial
-            // ==============================
-            loadUserData();
         });
-    </script>
+
+        // ==============================
+        // Dashboard
+        // ==============================
+        let pieChartInstance = null;
+        let barChartInstance = null;
+        const dashboardMessage = document.getElementById("dashboardMessage");
+        const dashboardForm = document.getElementById("dashboardForm");
+
+        async function loadDashboard() {
+            try {
+                const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`);
+                if (!res.ok) throw new Error(`Error al obtener dashboard: ${res.status}`);
+                const data = await res.json();
+
+                const budget = Number(data.budget) || 0;
+                const fixed = Number(data.fixed_expenses) || 0;
+                const gastos = data.transactions
+                    ? data.transactions.filter(t => t.type === "gasto").reduce((a, t) => a + Number(t.amount), 0)
+                    : 0;
+                const ingresos = data.transactions
+                    ? data.transactions.filter(t => t.type === "ingreso").reduce((a, t) => a + Number(t.amount), 0)
+                    : 0;
+
+                const available = budget - fixed - gastos + ingresos;
+
+                document.getElementById("budget").textContent = `$${budget}`;
+                document.getElementById("fixed-expenses").textContent = `$${fixed}`;
+                document.getElementById("available").textContent = `$${available}`;
+
+                document.getElementById("budgetInput").value = budget;
+                document.getElementById("fixedInput").value = fixed;
+
+                if (pieChartInstance) pieChartInstance.destroy();
+                if (barChartInstance) barChartInstance.destroy();
+
+                pieChartInstance = new Chart(document.getElementById("pieChart"), {
+                    type: "pie",
+                    data: {
+                        labels: ["Ingresos", "Gastos", "Gastos Fijos", "Disponible"],
+                        datasets: [{
+                            data: [ingresos, gastos, fixed, available],
+                            backgroundColor: ["#2ECC71", "#E74C3C", "#F39C12", "#3498DB"]
+                        }]
+                    }
+                });
+
+                barChartInstance = new Chart(document.getElementById("barChart"), {
+                    type: "bar",
+                    data: {
+                        labels: data.months || [],
+                        datasets: [{
+                            label: "Gastos Mensuales",
+                            data: data.monthlyExpenses || [],
+                            backgroundColor: "#3498DB"
+                        }]
+                    },
+                    options: { scales: { y: { beginAtZero: true } } }
+                });
+
+            } catch (err) {
+                console.error("❌ Error al cargar dashboard:", err);
+                dashboardMessage.textContent = "Error al cargar dashboard";
+                dashboardMessage.style.color = "red";
+            }
+        }
+
+        dashboardForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const data = {
+                budget: Number(document.getElementById("budgetInput").value),
+                fixed_expenses: Number(document.getElementById("fixedInput").value)
+            };
+            try {
+                const res = await fetch(`http://localhost:4000/api/dashboard/${userId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.message || "Error desconocido");
+
+                dashboardMessage.textContent = result.message;
+                dashboardMessage.style.color = "green";
+                await loadDashboard();
+            } catch (err) {
+                console.error("❌ Error al actualizar dashboard:", err);
+                dashboardMessage.textContent = "Error al actualizar datos";
+                dashboardMessage.style.color = "red";
+            }
+        });
+
+        // ==============================
+        // Transacciones
+        // ==============================
+        const transactionForm = document.getElementById("transactionForm");
+        const transactionMessage = document.getElementById("transactionMessage");
+        const transactionsList = document.getElementById("transactionsList");
+
+        async function loadTransactions() {
+            try {
+                const res = await fetch(`http://localhost:4000/api/transactions/${userId}`);
+                if (!res.ok) throw new Error("Error al obtener transacciones");
+                const transactions = await res.json();
+
+                transactionsList.innerHTML = "";
+                transactions.forEach(t => {
+                    const row = document.createElement("tr");
+                    row.innerHTML = `
+                        <td class="${t.type}">${t.type}</td>
+                        <td>$${t.amount}</td>
+                        <td>${t.description || ""}</td>
+                        <td>${t.date}</td>
+                        <td><button onclick="deleteTransaction(${t.id})">Eliminar</button></td>
+                    `;
+                    transactionsList.appendChild(row);
+                });
+            } catch (err) {
+                console.error("❌ Error loadTransactions:", err);
+                transactionMessage.textContent = err.message || "No se pudieron cargar las transacciones";
+                transactionMessage.style.color = "red";
+            }
+        }
+
+        transactionForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const data = {
+                type: document.getElementById("type").value,
+                amount: document.getElementById("amount").value,
+                description: document.getElementById("description").value,
+                date: document.getElementById("date").value
+            };
+            try {
+                const res = await fetch(`http://localhost:4000/api/transactions/${userId}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.message || "Error desconocido");
+
+                transactionMessage.textContent = result.message;
+                transactionMessage.style.color = "green";
+                transactionForm.reset();
+                await loadTransactions();
+                await loadDashboard();
+            } catch (err) {
+                console.error("❌ Error addTransaction:", err);
+                transactionMessage.textContent = err.message || "Error al agregar transacción";
+                transactionMessage.style.color = "red";
+            }
+        });
+
+        window.deleteTransaction = async function (transactionId) {
+            if (!confirm("¿Seguro que quieres eliminar esta transacción?")) return;
+            try {
+                const res = await fetch(`http://localhost:4000/api/transactions/${transactionId}`, {
+                    method: "DELETE"
+                });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.message || "Error desconocido");
+
+                transactionMessage.textContent = result.message;
+                transactionMessage.style.color = "green";
+                await loadTransactions();
+                await loadDashboard();
+            } catch (err) {
+                console.error("❌ Error deleteTransaction:", err);
+                transactionMessage.textContent = err.message || "Error al eliminar transacción";
+                transactionMessage.style.color = "red";
+            }
+        };
+
+        // ==============================
+        // Inicial
+        // ==============================
+        loadUserData();
+    });
+</script>
+
 
 </body>
 
